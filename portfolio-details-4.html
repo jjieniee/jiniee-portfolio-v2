@@ -37,6 +37,7 @@ try { savedCard = Number(sessionStorage.getItem('cardnews-v07-page')); } catch {
 show(Number.isInteger(savedCard) ? savedCard : 0);
 const panel=el('status-panel');
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
+const touchLayout=matchMedia('(pointer: coarse), (max-width: 850px)');
 let meterFrame=0;
 function replayMeters(){
   cancelAnimationFrame(meterFrame);
@@ -56,7 +57,7 @@ function enter(s,initial=false){
  clearAnimation(s);s.armed=false;s.entries++;s.section.dataset.motionEntries=String(s.entries);
  if(s.section.id==='ending-status')replayMeters();
  if(motionPreference.matches||!s.target.animate||s.section.contains(document.activeElement)&&document.activeElement.matches(':focus-visible')){s.section.dataset.motionState='shown';return;}
- const travel=matchMedia('(max-width:850px)').matches?22:Math.min(64,Math.max(32,innerHeight*.065));
+ const travel=Math.min(64,Math.max(32,innerHeight*.065));
  s.section.dataset.motionState='playing';s.section.dataset.motionType='slide-fade';
  const anim=s.target.animate([{opacity:0,transform:`translateY(${initial?travel:direction*travel}px)`},{opacity:1,transform:'translateY(0px)'}],{duration:durationById[s.section.id]||1500,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'});s.animation=anim;
  anim.onfinish=()=>{if(s.animation!==anim)return;clearAnimation(s);s.section.dataset.motionState='shown';};
@@ -65,7 +66,9 @@ function evaluate(initial=false){
  scheduled=false;const y=window.scrollY;if(Math.abs(y-lastY)>1)direction=y>lastY?1:-1;lastY=y;
  for(const s of states){const v=visible(s);
   if(v.amount<=1){if(!s.armed){clearAnimation(s);s.armed=true;s.section.dataset.motionState='armed';if(s.section.id==='ending-status'){cancelAnimationFrame(meterFrame);panel.classList.remove('revealed');}}if(!motionPreference.matches)s.target.classList.add('motion-pending');continue;}
-  if(s.armed&&(initial||v.amount>=Math.min(70,v.height*.10)||s.section.contains(document.activeElement)&&document.activeElement.matches(':focus-visible')))enter(s,initial);
+  // A touch swipe should bring more of the section into view before its reveal starts.
+  const entryThreshold=touchLayout.matches?Math.min(260,v.height*.33):Math.min(70,v.height*.10);
+  if(s.armed&&(initial||v.amount>=entryThreshold||s.section.contains(document.activeElement)&&document.activeElement.matches(':focus-visible')))enter(s,initial);
  }
 }
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>evaluate(false));}}
